@@ -56,6 +56,29 @@ For each issue:
 7. Deploy (staging → production)
 8. Close issue → Next
 
+### Issue Status Tracking
+
+During the dev loop, autopilot updates each issue with:
+
+**Labels:**
+- `autopilot:in-progress` — Currently being worked on
+- `autopilot:failed` — Failed at some stage (needs attention)
+- `autopilot:done` — Successfully completed
+
+**Progress Comments:**
+Each pipeline stage posts a comment:
+- 🚀 Init — Starting work
+- 🔧 Implement — Coding in progress
+- 🧪 Test — Unit test results
+- 📘 TypeCheck — TypeScript status
+- 🏗️ Build — Build verification
+- 🎭 E2E — End-to-end test results
+- 💾 Commit — Push confirmation
+- 🚀 Deploy — Staging deployment
+- ✅ Done — Completion with duration
+
+This gives full visibility into what autopilot is doing without needing to check logs.
+
 ## Configuration
 
 `config.yaml` defines your project:

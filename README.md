@@ -77,6 +77,45 @@ cp config.example.yaml config.yaml
 └─────────────────────────────────────────────────────────────────┘
 ```
 
+## Status Tracking
+
+Autopilot automatically tracks issue progress through the pipeline with **GitHub labels** and **progress comments**:
+
+### Labels Applied
+
+| Label | Meaning |
+|-------|---------|
+| `autopilot` | Issue is managed by autopilot |
+| `autopilot:todo` | Waiting to be picked up |
+| `autopilot:in-progress` | Currently being worked on |
+| `autopilot:failed` | Failed at some pipeline stage |
+| `autopilot:done` | Successfully completed |
+
+### Pipeline Stages
+
+Each stage posts a comment to the issue:
+
+1. **🚀 Init** — Issue picked up, pipeline starting
+2. **🔧 Implement** — Agent implementing vertical slice
+3. **🧪 Test** — Unit tests running
+4. **📘 TypeCheck** — TypeScript validation
+5. **🏗️ Build** — Production build
+6. **🎭 E2E** — Playwright end-to-end tests
+7. **💾 Commit** — Changes committed and pushed
+8. **🚀 Deploy** — Deployed to staging
+9. **✅ Done** — Issue completed with duration
+
+### Example Progress Comment
+
+```markdown
+## 🧪 Test
+
+✅ Unit tests passed
+12 tests passed in 2.4s
+
+_Updated by autopilot_
+```
+
 ---
 
 ## Core Skills
