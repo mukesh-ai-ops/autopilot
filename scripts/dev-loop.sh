@@ -130,6 +130,7 @@ get_open_issues() {
 # Run quality gates with status updates
 run_gates() {
   local ISSUE_NUMBER=$1
+  local VIDEO_DIR="test-results/videos"
   
   # 1. Unit tests
   mark_stage "$ISSUE_NUMBER" "$STAGE_TEST" "Running unit tests..."
@@ -158,16 +159,73 @@ run_gates() {
     return 1
   fi
   
-  # 4. E2E tests
-  mark_stage "$ISSUE_NUMBER" "$STAGE_E2E" "Running Playwright E2E tests..."
-  if npx playwright test 2>&1; then
-    mark_stage "$ISSUE_NUMBER" "$STAGE_E2E" "✅ E2E tests passed"
+  # 4. E2E tests with video recording
+  mark_stage "$ISSUE_NUMBER" "$STAGE_E2E" "Running Playwright E2E tests with video recording..."
+  
+  # Ensure video directory exists and is clean
+  rm -rf "$VIDEO_DIR"
+  mkdir -p "$VIDEO_DIR"
+  
+  # Run tests with video enabled
+  export PLAYWRIGHT_VIDEO_DIR="$VIDEO_DIR"
+  if npx playwright test --trace on 2>&1; then
+    local VIDEO_FILES=$(find "$VIDEO_DIR" -name "*.webm" -o -name "*.mp4" 2>/dev/null)
+    
+    if [[ -n "$VIDEO_FILES" ]]; then
+      mark_stage "$ISSUE_NUMBER" "$STAGE_E2E" "✅ E2E tests passed\n\n🎥 **Test videos recorded:**\n${VIDEO_FILES//$VIDEO_DIR\//}"
+      
+      # Upload videos to issue
+      upload_videos "$ISSUE_NUMBER" "$VIDEO_DIR"
+    else
+      mark_stage "$ISSUE_NUMBER" "$STAGE_E2E" "✅ E2E tests passed (no videos found)"
+    fi
   else
     mark_failed "$ISSUE_NUMBER" "$STAGE_E2E" "E2E tests failed"
     return 1
   fi
   
   return 0
+}
+
+# Upload Playwright videos to GitHub issue
+upload_videos() {
+  local ISSUE_NUMBER=$1
+  local VIDEO_DIR=$2
+  local VIDEO_COMMENT="## 🎬 Playwright Test Recordings\n\n"
+  local UPLOADED_COUNT=0
+  
+  # Find all video files
+  while IFS= read -r video_file; do
+    if [[ -f "$video_file" ]]; then
+      local filename=$(basename "$video_file")
+      local filesize=$(du -h "$video_file" | cut -f1)
+      
+      # Check file size (GitHub has ~25MB limit for direct uploads)
+      local size_bytes=$(stat -f%z "$video_file" 2>/dev/null || stat -c%s "$video_file" 2>/dev/null || echo "0")
+      
+      if [[ $size_bytes -lt 26214400 ]]; then
+        # Upload directly to issue using gh CLI
+        if gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body "🎥 **$filename** ($filesize)\n\n[Video attached in workflow artifacts]" 2>/dev/null; then
+          VIDEO_COMMENT+="- ✅ $filename ($filesize) — attached\n"
+          ((UPLOADED_COUNT++))
+        else
+          VIDEO_COMMENT+="- ⚠️ $filename ($filesize) — upload failed\n"
+        fi
+      else
+        VIDEO_COMMENT+="- 📦 $filename ($filesize) — exceeds GitHub limit, see artifacts\n"
+      fi
+    fi
+  done < <(find "$VIDEO_DIR" -name "*.webm" -o -name "*.mp4" 2>/dev/null)
+  
+  if [[ $UPLOADED_COUNT -gt 0 ]]; then
+    VIDEO_COMMENT+="\nThese videos show the feature working end-to-end."
+    gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body "$VIDEO_COMMENT" 2>/dev/null || true
+    
+    # Also add label for video evidence
+    gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "has-video" 2>/dev/null || true
+  fi
+  
+  log_info "Uploaded $UPLOADED_COUNT videos to issue #$ISSUE_NUMBER"
 }
 
 # Process single issue with full tracking

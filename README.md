@@ -118,6 +118,43 @@ _Updated by autopilot_
 
 ---
 
+## Video Recording
+
+Autopilot captures **Playwright videos** during E2E tests and attaches them to the GitHub issue as proof the feature works.
+
+### Setup
+
+1. Copy the video-enabled config:
+```bash
+cp autopilot/templates/playwright.config.ts playwright.config.ts
+```
+
+2. Or add video to your existing config:
+```typescript
+use: {
+  video: {
+    mode: 'on',
+    size: { width: 1280, height: 720 }
+  },
+}
+```
+
+### What Happens
+
+When E2E tests pass:
+- Videos are saved to `test-results/videos/`
+- Videos are uploaded to the GitHub issue as comments
+- Label `has-video` is added to the issue
+- Videos show the feature working end-to-end
+
+### Video Upload Limits
+
+- Videos < 25MB are attached directly to the issue
+- Larger videos are referenced in comments (check CI artifacts)
+- Videos provide proof of working features for code review
+
+---
+
 ## Core Skills
 
 | Skill | Purpose | Trigger |

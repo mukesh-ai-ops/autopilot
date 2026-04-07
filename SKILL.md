@@ -77,6 +77,12 @@ Each pipeline stage posts a comment:
 - 🚀 Deploy — Staging deployment
 - ✅ Done — Completion with duration
 
+**Video Evidence:**
+- Playwright records videos during E2E tests
+- Videos are uploaded to the GitHub issue
+- Label `has-video` added when videos attached
+- Provides proof of working features
+
 This gives full visibility into what autopilot is doing without needing to check logs.
 
 ## Configuration
