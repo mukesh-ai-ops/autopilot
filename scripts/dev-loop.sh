@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# Development Loop Script with Status Tracking
-# Implements: Pick Issue → Code → Test → Build → E2E → Commit → Deploy
+# Development Loop Script with Status Tracking and PR Workflow
+# Implements: Pick Issue → Code → Test → Build → E2E → PR → Auto-Merge → Deploy
 # Updates GitHub issue with progress at each stage
 #
 
@@ -20,6 +20,12 @@ NC='\033[0m'
 REPO=$(grep "repo:" "$CONFIG_FILE" | head -1 | cut -d'"' -f2)
 PROJECT_NAME=$(grep "name:" "$CONFIG_FILE" | head -1 | cut -d'"' -f2)
 
+# PR settings (defaults)
+PR_ENABLED=$(grep -A5 "pull_requests:" "$CONFIG_FILE" | grep "enabled:" | head -1 | awk '{print $2}' || echo "true")
+PR_BRANCH_PREFIX=$(grep -A5 "pull_requests:" "$CONFIG_FILE" | grep "branch_prefix:" | head -1 | cut -d'"' -f2 || echo "autopilot")
+PR_AUTO_MERGE=$(grep -A10 "pull_requests:" "$CONFIG_FILE" | grep "auto_merge:" | head -1 | awk '{print $2}' || echo "false")
+PR_BASE_BRANCH=$(grep -A5 "pull_requests:" "$CONFIG_FILE" | grep "base_branch:" | head -1 | cut -d'"' -f2 || echo "main")
+
 # Counters
 TOTAL_ISSUES=0
 COMPLETED_ISSUES=0
@@ -33,8 +39,10 @@ STAGE_TYPE="📘 TypeCheck"
 STAGE_BUILD="🏗️ Build"
 STAGE_E2E="🎭 E2E"
 STAGE_COMMIT="💾 Commit"
+STAGE_PR="🔀 Pull Request"
+STAGE_MERGE="✅ Merge"
 STAGE_DEPLOY="🚀 Deploy"
-STAGE_DONE="✅ Done"
+STAGE_DONE="🎉 Done"
 
 log_info() {
   echo -e "${BLUE}[INFO]${NC} $1"
@@ -95,10 +103,11 @@ mark_stage() {
   update_status "$ISSUE_NUMBER" "$STAGE" "$DETAILS"
 }
 
-# Mark issue complete
+# Mark issue/PR complete
 mark_complete() {
   local ISSUE_NUMBER=$1
   local DURATION=$2
+  local PR_NUMBER=$3
   
   # Remove in-progress label
   gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --remove-label "autopilot:in-progress" 2>/dev/null || true
@@ -106,7 +115,12 @@ mark_complete() {
   # Add done label
   gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label "autopilot:done" 2>/dev/null || true
   
-  update_status "$ISSUE_NUMBER" "$STAGE_DONE" "✅ **Issue completed successfully**\n\nDuration: $DURATION\nAll quality gates passed. Ready for production."
+  local PR_INFO=""
+  if [[ -n "$PR_NUMBER" ]]; then
+    PR_INFO="\n\n🔀 **Pull Request:** #$PR_NUMBER"
+  fi
+  
+  update_status "$ISSUE_NUMBER" "$STAGE_DONE" "✅ **Issue completed successfully**${PR_INFO}\n\nDuration: $DURATION\nAll quality gates passed. Ready for production."
 }
 
 # Mark issue failed
@@ -228,6 +242,104 @@ upload_videos() {
   log_info "Uploaded $UPLOADED_COUNT videos to issue #$ISSUE_NUMBER"
 }
 
+# Create Pull Request from current branch
+# Usage: create_pr <issue_number> <issue_title>
+# Returns PR number via echo
+create_pr() {
+  local ISSUE_NUMBER=$1
+  local ISSUE_TITLE=$2
+  local BRANCH_NAME="${PR_BRANCH_PREFIX}/issue-${ISSUE_NUMBER}"
+  
+  # Create and switch to new branch
+  log_info "Creating branch: $BRANCH_NAME"
+  git checkout -b "$BRANCH_NAME" || {
+    # If branch exists, use it
+    git checkout "$BRANCH_NAME" || {
+      log_error "Failed to create or checkout branch $BRANCH_NAME"
+      return 1
+    }
+  }
+  
+  # Push branch to remote
+  git push -u origin "$BRANCH_NAME" || {
+    log_error "Failed to push branch $BRANCH_NAME"
+    return 1
+  }
+  
+  # Create PR using gh CLI
+  log_info "Creating Pull Request for issue #$ISSUE_NUMBER..."
+  local PR_BODY="This PR implements the changes for issue #$ISSUE_NUMBER.
+
+## Summary
+${ISSUE_TITLE}
+
+## Changes
+- Implemented vertical slice
+- All tests passing
+- Build verified
+- E2E tests with video recordings
+
+## Related
+Closes #$ISSUE_NUMBER"
+
+  local PR_URL=$(gh pr create \
+    --repo "$REPO" \
+    --title "feat: $ISSUE_TITLE" \
+    --body "$PR_BODY" \
+    --base "$PR_BASE_BRANCH" \
+    --head "$BRANCH_NAME" \
+    2>&1)
+  
+  if [[ $? -ne 0 ]]; then
+    log_error "Failed to create PR: $PR_URL"
+    return 1
+  fi
+  
+  # Extract PR number from URL
+  local PR_NUMBER=$(echo "$PR_URL" | grep -oE '[0-9]+$' || echo "")
+  
+  if [[ -z "$PR_NUMBER" ]]; then
+    log_warn "Could not extract PR number from URL: $PR_URL"
+    return 1
+  fi
+  
+  log_success "Created PR #$PR_NUMBER: $PR_URL"
+  
+  # Add labels to PR
+  gh pr edit "$PR_NUMBER" --repo "$REPO" --add-label "autopilot" 2>/dev/null || true
+  
+  echo "$PR_NUMBER"
+  return 0
+}
+
+# Enable auto-merge for a PR
+# Usage: enable_auto_merge <pr_number>
+enable_auto_merge() {
+  local PR_NUMBER=$1
+  
+  log_info "Enabling auto-merge for PR #$PR_NUMBER..."
+  
+  # Try squash merge first, then merge, then rebase
+  if gh pr merge "$PR_NUMBER" --repo "$REPO" --squash --auto 2>/dev/null; then
+    log_success "Auto-merge enabled (squash) for PR #$PR_NUMBER"
+    return 0
+  fi
+  
+  if gh pr merge "$PR_NUMBER" --repo "$REPO" --merge --auto 2>/dev/null; then
+    log_success "Auto-merge enabled (merge) for PR #$PR_NUMBER"
+    return 0
+  fi
+  
+  if gh pr merge "$PR_NUMBER" --repo "$REPO" --rebase --auto 2>/dev/null; then
+    log_success "Auto-merge enabled (rebase) for PR #$PR_NUMBER"
+    return 0
+  fi
+  
+  log_warn "Could not enable auto-merge for PR #$PR_NUMBER"
+  log_warn "PR may need manual review or repo settings don't allow auto-merge"
+  return 1
+}
+
 # Process single issue with full tracking
 process_issue() {
   local ISSUE_NUMBER=$1
@@ -259,30 +371,65 @@ process_issue() {
     return 1
   fi
   
-  # 5. Commit changes
-  mark_stage "$ISSUE_NUMBER" "$STAGE_COMMIT" "Committing changes..."
-  git add -A
-  git commit -m "feat: $ISSUE_TITLE
+  # 5. Create Pull Request (or commit directly if PRs disabled)
+  local PR_NUMBER=""
+  
+  if [[ "$PR_ENABLED" == "true" ]]; then
+    # Create branch and PR
+    mark_stage "$ISSUE_NUMBER" "$STAGE_PR" "Creating Pull Request..."
+    
+    PR_NUMBER=$(create_pr "$ISSUE_NUMBER" "$ISSUE_TITLE")
+    
+    if [[ -z "$PR_NUMBER" ]]; then
+      mark_failed "$ISSUE_NUMBER" "$STAGE_PR" "Failed to create Pull Request"
+      ((FAILED_ISSUES++))
+      return 1
+    fi
+    
+    # Update PR with test results and videos
+    gh pr comment "$PR_NUMBER" --repo "$REPO" --body "## ✅ Quality Gates Passed\n\n- Unit tests: ✅\n- Type check: ✅\n- Build: ✅\n- E2E tests: ✅\n\nAll gates passed. Ready for review." 2>/dev/null || true
+    
+    mark_stage "$ISSUE_NUMBER" "$STAGE_PR" "✅ Pull Request #$PR_NUMBER created\n\nBranch: \`${PR_BRANCH_PREFIX}/issue-${ISSUE_NUMBER}\` → \`${PR_BASE_BRANCH}\`"
+    
+    # 6. Auto-merge if enabled
+    if [[ "$PR_AUTO_MERGE" == "true" ]]; then
+      mark_stage "$ISSUE_NUMBER" "$STAGE_MERGE" "Enabling auto-merge..."
+      
+      if enable_auto_merge "$PR_NUMBER"; then
+        mark_stage "$ISSUE_NUMBER" "$STAGE_MERGE" "✅ Auto-merge enabled for PR #$PR_NUMBER\n\nPR will merge automatically when all checks pass."
+      else
+        mark_stage "$ISSUE_NUMBER" "$STAGE_MERGE" "⚠️ Auto-merge could not be enabled\n\nPR #$PR_NUMBER requires manual merge. Check repository settings to enable auto-merge."
+      fi
+    else
+      mark_stage "$ISSUE_NUMBER" "$STAGE_MERGE" "⏸️ Auto-merge disabled\n\nPR #$PR_NUMBER created but not auto-merged. Manual review required."
+    fi
+  else
+    # Direct commit mode (PRs disabled)
+    mark_stage "$ISSUE_NUMBER" "$STAGE_COMMIT" "Committing changes directly (PRs disabled)..."
+    
+    git add -A
+    git commit -m "feat: $ISSUE_TITLE
 
 Implements #$ISSUE_NUMBER
 
 - Changes made per issue requirements
 - All tests passing
 - Build verified" || {
-    mark_failed "$ISSUE_NUMBER" "$STAGE_COMMIT" "Git commit failed"
-    ((FAILED_ISSUES++))
-    return 1
-  }
+      mark_failed "$ISSUE_NUMBER" "$STAGE_COMMIT" "Git commit failed"
+      ((FAILED_ISSUES++))
+      return 1
+    }
+    
+    git push || {
+      mark_failed "$ISSUE_NUMBER" "$STAGE_COMMIT" "Git push failed"
+      ((FAILED_ISSUES++))
+      return 1
+    }
+    
+    mark_stage "$ISSUE_NUMBER" "$STAGE_COMMIT" "✅ Changes committed and pushed"
+  fi
   
-  git push || {
-    mark_failed "$ISSUE_NUMBER" "$STAGE_COMMIT" "Git push failed"
-    ((FAILED_ISSUES++))
-    return 1
-  }
-  
-  mark_stage "$ISSUE_NUMBER" "$STAGE_COMMIT" "✅ Changes committed and pushed"
-  
-  # 6. Deploy to staging
+  # 8. Deploy to staging
   mark_stage "$ISSUE_NUMBER" "$STAGE_DEPLOY" "Deploying to staging..."
   if npm run deploy:staging 2>/dev/null; then
     mark_stage "$ISSUE_NUMBER" "$STAGE_DEPLOY" "✅ Deployed to staging"
@@ -291,12 +438,12 @@ Implements #$ISSUE_NUMBER
     mark_stage "$ISSUE_NUMBER" "$STAGE_DEPLOY" "⚠️ Staging deploy skipped (no script or failed)"
   fi
   
-  # 7. Calculate duration and mark complete
+  # 9. Calculate duration and mark complete
   local END_TIME=$(date +%s)
   local DURATION=$((END_TIME - START_TIME))
   local DURATION_STR="$(($DURATION / 60))m $(($DURATION % 60))s"
   
-  mark_complete "$ISSUE_NUMBER" "$DURATION_STR"
+  mark_complete "$ISSUE_NUMBER" "$DURATION_STR" "$PR_NUMBER"
   
   # Close the issue
   gh issue close "$ISSUE_NUMBER" --repo "$REPO" --reason "completed"

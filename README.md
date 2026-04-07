@@ -101,9 +101,10 @@ Each stage posts a comment to the issue:
 4. **📘 TypeCheck** — TypeScript validation
 5. **🏗️ Build** — Production build
 6. **🎭 E2E** — Playwright end-to-end tests
-7. **💾 Commit** — Changes committed and pushed
-8. **🚀 Deploy** — Deployed to staging
-9. **✅ Done** — Issue completed with duration
+7. **🔀 PR** — Pull Request created
+8. **✅ Merge** — Auto-merge enabled (if configured)
+9. **🚀 Deploy** — Deployed to staging
+10. **🎉 Done** — Issue completed with duration
 
 ### Example Progress Comment
 
@@ -152,6 +153,73 @@ When E2E tests pass:
 - Videos < 25MB are attached directly to the issue
 - Larger videos are referenced in comments (check CI artifacts)
 - Videos provide proof of working features for code review
+
+---
+
+## Pull Request Workflow
+
+Autopilot creates a **Pull Request** for each issue. This enables code review and keeps the main branch protected.
+
+### How It Works
+
+```
+Issue #42 picked up
+    ↓
+Branch created: autopilot/issue-42
+    ↓
+Changes committed to branch
+    ↓
+PR created: feat: Issue title
+    ↓
+Auto-merge enabled (if configured)
+    ↓
+PR merges when all checks pass
+    ↓
+Issue closed
+```
+
+### Configuration
+
+```yaml
+pull_requests:
+  enabled: true              # Create PRs for each issue
+  branch_prefix: "autopilot" # Branch naming pattern
+  base_branch: "main"        # PR target branch
+  auto_merge: true           # Auto-merge after checks pass
+```
+
+### Auto-Merge
+
+When `auto_merge: true`:
+- PR is created with quality gate results
+- Auto-merge is enabled (squash → merge → rebase)
+- PR merges automatically when CI passes
+- Issue is closed after merge
+
+When `auto_merge: false`:
+- PR is created but not auto-merged
+- Human review required before merging
+- Issue stays open until manual merge
+
+### PR Contents
+
+Each PR includes:
+- **Title**: `feat: Issue title`
+- **Body**: Summary, changes list, related issue
+- **Labels**: `autopilot`
+- **Comments**: Quality gate results, test videos
+- **Closes**: Reference to original issue
+
+### Direct Commit Mode
+
+If you prefer direct commits (no PRs):
+
+```yaml
+pull_requests:
+  enabled: false
+```
+
+Changes will be committed directly to the base branch.
 
 ---
 

@@ -83,6 +83,13 @@ Each pipeline stage posts a comment:
 - Label `has-video` added when videos attached
 - Provides proof of working features
 
+**Pull Request Workflow:**
+- Each issue becomes a PR (configurable)
+- Branch naming: `autopilot/issue-{number}`
+- Auto-merge can be enabled per config
+- PR includes quality gate results and videos
+- Issue closes when PR merges
+
 This gives full visibility into what autopilot is doing without needing to check logs.
 
 ## Configuration

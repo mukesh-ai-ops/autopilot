@@ -20,6 +20,13 @@ deployment:
   auto_deploy_staging: true
   auto_deploy_production: false
 
+pull_requests:
+  enabled: true                    # Create PRs for each issue
+  branch_prefix: "autopilot"         # Branch naming: autopilot/issue-{number}
+  base_branch: "main"                # PR target branch
+  auto_merge: false                  # Auto-merge PRs after all checks pass
+  # auto_merge_method: "squash"        # squash | merge | rebase
+
 workflow:
   # Stop for human review at these points (HITL = Human in the Loop)
   hitl_points:
