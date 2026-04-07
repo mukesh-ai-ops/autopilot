@@ -1,0 +1,7 @@
+autopilot
+type: application
+└── skills/
+    ├── write-a-prd: Create PRD via interview, file as GitHub issue
+    ├── prd-to-plan: Convert PRD to phased implementation plan
+    ├── prd-to-issues: Break PRD into GitHub issues (vertical slices)
+    └── triage-issue: Investigate bugs, create TDD-based fix plan

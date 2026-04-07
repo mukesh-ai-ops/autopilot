@@ -1,0 +1,58 @@
+# Example configuration for autopilot
+# Copy to config.yaml and customize for your project
+
+project:
+  name: "my-app"
+  repo: "username/repo"  # GitHub repo (owner/name)
+  type: "saas"  # saas | mobile | api | static | cli
+
+tech_stack:
+  frontend: "react-vite-tailwind"  # react-vite-tailwind | nextjs | vue | svelte | none
+  backend: "cloudflare-workers"     # cloudflare-workers | node-express | python-fastapi | none
+  database: "drizzle-sqlite"        # drizzle-sqlite | prisma-postgres | supabase | none
+  testing: "vitest-playwright"      # vitest-playwright | jest-cypress | none
+  package_manager: "npm"            # npm | pnpm | yarn
+
+deployment:
+  platform: "cloudflare"            # cloudflare | vercel | netlify | aws | gcp
+  staging_url: "https://staging.my-app.com"
+  production_url: "https://my-app.com"
+  auto_deploy_staging: true
+  auto_deploy_production: false
+
+workflow:
+  # Stop for human review at these points (HITL = Human in the Loop)
+  hitl_points:
+    - "prd_approval"       # After PRD is written, before plan creation
+    - "plan_approval"      # After plan is created, before issues
+    - "issue_start"        # Before starting each issue (optional)
+    - "deploy_production"  # Before production deploy
+  
+  # Can run autonomously (AFK = Away From Keyboard)
+  afk_enabled:
+    - "issue_implementation"
+    - "unit_tests"
+    - "integration_tests"
+    - "build_verify"
+    - "commit"
+    - "deploy_staging"
+
+# Quality gates - must pass before proceeding
+gates:
+  test_coverage_min: 80           # Minimum test coverage %
+  typecheck_strict: true          # Fail on TypeScript errors
+  build_must_succeed: true        # npm run build must pass
+  e2e_must_pass: true             # Playwright tests must pass
+  lint_must_pass: true            # ESLint must pass
+
+# Notifications (optional)
+notifications:
+  discord_webhook: ""            # Discord webhook URL for updates
+  slack_webhook: ""              # Slack webhook URL for updates
+  
+# Advanced settings
+advanced:
+  max_retries_per_issue: 3         # Auto-retry failed issues
+  parallel_issues: false           # Never run issues in parallel
+  tracer_bullet_size: "small"      # small | medium | large
+  commit_style: "conventional"     # conventional | simple

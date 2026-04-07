@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Runtime
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Config (user-specific)
+config.yaml
+!config.example.yaml
+
+# Generated
+plans/
+progress.txt
+*.skill
+
+# Testing
+test-results/
+playwright-report/
+playwright/.cache/

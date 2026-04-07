@@ -1,0 +1,41 @@
+# Example: Mobile App (React Native)
+
+project:
+  name: "habit-tracker"
+  repo: "username/habit-tracker"
+  type: "mobile"
+
+tech_stack:
+  frontend: "react-native"
+  backend: "supabase"
+  database: "supabase-postgres"
+  testing: "jest-detox"
+  package_manager: "npm"
+
+deployment:
+  platform: "expo"
+  staging_url: "https://staging.habittracker.app"
+  production_url: "https://habittracker.app"
+  auto_deploy_staging: true
+  auto_deploy_production: false
+
+workflow:
+  hitl_points:
+    - "prd_approval"
+    - "plan_approval"
+    - "deploy_production"
+  afk_enabled:
+    - "issue_implementation"
+    - "testing"
+    - "build_verify"
+
+# Mobile-specific gates
+gates:
+  test_coverage_min: 70
+  typecheck_strict: true
+  build_must_succeed: true
+  e2e_must_pass: true
+  lint_must_pass: true
+  # Additional mobile gates
+  ios_build_pass: true
+  android_build_pass: true

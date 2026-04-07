@@ -1,0 +1,39 @@
+# Example: SaaS Application (like Unheard)
+
+project:
+  name: "unheard"
+  repo: "middlerange/content"
+  type: "saas"
+
+tech_stack:
+  frontend: "react-vite-tailwind"
+  backend: "cloudflare-workers"
+  database: "drizzle-sqlite"
+  testing: "vitest-playwright"
+  package_manager: "npm"
+
+deployment:
+  platform: "cloudflare"
+  staging_url: "https://staging.unheard.io"
+  production_url: "https://unheard.io"
+  auto_deploy_staging: true
+  auto_deploy_production: false
+
+workflow:
+  hitl_points:
+    - "prd_approval"
+    - "plan_approval"
+    - "deploy_production"
+  afk_enabled:
+    - "issue_implementation"
+    - "testing"
+    - "build_verify"
+    - "commit"
+    - "deploy_staging"
+
+gates:
+  test_coverage_min: 80
+  typecheck_strict: true
+  build_must_succeed: true
+  e2e_must_pass: true
+  lint_must_pass: true
